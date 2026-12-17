@@ -50,14 +50,15 @@ obsidianUIMode: preview
 ```
 ... and this will always open the note in reading view (Obsidian calls this mode `preview` internally).
 
-#### Folder and file rules
+#### Folder, file and tag rules
 
 Under **Settings → Force note view mode** you can force a mode without touching the notes themselves:
 
 - **Folders**: every note in the folder (and its subfolders) opens in the chosen mode.
 - **Files**: every note whose name matches a regular expression opens in the chosen mode, for example ` - All$` for notes ending in " - All" or `1900-01` for daily notes starting with "1900-01".
+- **Tags**: every note with the tag, in its front matter or its body, opens in the chosen mode, for example `meeting` or `#status/done`. A tag also matches its nested tags, so `project` matches `project/active`.
 
-Rules take precedence over front matter, and file rules take precedence over folder rules. Within a list, a lower rule wins over a higher one, so put child folders below their parent folder. Choose `default` to leave the matching notes alone.
+Rules take precedence over front matter; tag rules take precedence over file rules, and file rules over folder rules. Within a list, a lower rule wins over a higher one, so put child folders below their parent folder. Choose `default` to leave the matching notes alone.
 
 #### Other settings
 
