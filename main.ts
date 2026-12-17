@@ -8,6 +8,7 @@ import {
   PluginSettingTab,
   Setting,
   debounce,
+  getAllTags,
   requireApiVersion,
   SettingDefinitionItem,
 } from "obsidian";
@@ -18,6 +19,7 @@ interface ViewModeByFrontmatterSettings {
   ignoreForceViewAll: boolean;
   folders: {folder: string, viewMode: string}[];
   files: {filePattern: string; viewMode: string}[];
+  tags: {tag: string; viewMode: string}[];
 }
 
 const DEFAULT_SETTINGS: ViewModeByFrontmatterSettings = {
@@ -26,6 +28,7 @@ const DEFAULT_SETTINGS: ViewModeByFrontmatterSettings = {
   ignoreForceViewAll: false,
   folders: [{folder: '', viewMode: ''}],
   files: [{filePattern: '', viewMode: ''}],
+  tags: [{tag: '', viewMode: ''}],
 };
 
 export default class ViewModeByFrontmatterPlugin extends Plugin {
@@ -163,6 +166,32 @@ export default class ViewModeByFrontmatterPlugin extends Plugin {
         }
 
         if (!view.file.basename.match(filePattern)) {
+          continue;
+        }
+
+        setFolderOrFileModeState(viewMode);
+      }
+
+      // tags from both the frontmatter and the body, lower-cased because
+      // Obsidian treats tags case-insensitively; a rule for "a" also matches
+      // the nested tag "a/b"
+      const noteTags = (fileCache ? getAllTags(fileCache) ?? [] : []).map(
+        (tag) => tag.toLowerCase()
+      );
+
+      for (const { tag, viewMode } of this.settings.tags) {
+        if (!tag || !viewMode) {
+          continue;
+        }
+
+        if (!state.state) {
+          // just to be on the safe side
+          continue;
+        }
+
+        const ruleTag = "#" + tag.trim().replace(/^#/, "").toLowerCase();
+
+        if (!noteTags.some((t) => t === ruleTag || t.startsWith(ruleTag + "/"))) {
           continue;
         }
 
@@ -342,6 +371,20 @@ function filesDescription(): DocumentFragment {
   });
 }
 
+function tagsDescription(): DocumentFragment {
+  return createFragment((desc) => {
+    desc.append(
+      "Specify a view mode for notes with a given tag, in the front matter or the body (example \"meeting\" or \"#status/done\"). A tag also matches its nested tags, so \"project\" matches \"project/active\".",
+      desc.createEl("br"),
+      "Note that this will force the view mode, even if the note has a different view mode set in its frontmatter.",
+      desc.createEl("br"),
+      "Precedence is from bottom (highest) to top (lowest).",
+      desc.createEl("br"),
+      "Notice that configuring a tag will override the folder and file configuration for the same file."
+    );
+  });
+}
+
 class ViewModeByFrontmatterSettingTab extends PluginSettingTab {
   plugin: ViewModeByFrontmatterPlugin;
 
@@ -353,7 +396,7 @@ class ViewModeByFrontmatterSettingTab extends PluginSettingTab {
   // Obsidian 1.13 and later build the tab from these definitions, which also
   // puts the settings in the settings search; older versions call display()
   getSettingDefinitions(): SettingDefinitionItem[] {
-    const { folders, files } = this.plugin.settings;
+    const { folders, files, tags } = this.plugin.settings;
 
     return [
       { name: "Front matter keys", desc: keysDescription() },
@@ -418,12 +461,37 @@ class ViewModeByFrontmatterSettingTab extends PluginSettingTab {
         type: "group",
         items: [{ name: "File rules", desc: filesDescription() }],
       },
+      {
+        type: "list",
+        heading: "Tags",
+        items: tags.map((tag, index) => ({
+          name: tag.tag,
+          searchable: false,
+          render: (setting: Setting) => {
+            this.addTagControls(setting, index);
+            setting.infoEl.remove();
+            setting.settingEl.addClass("force-view-mode-rule");
+          },
+        })),
+        addItem: {
+          name: "Add tag",
+          action: () => void this.addRule(tags, { tag: "", viewMode: "" }),
+        },
+        onDelete: (index) => void this.deleteRule(tags, index),
+        onReorder: (from, to) => void this.moveRule(tags, from, to),
+      },
+      // a list header holds only its heading and add button, so the
+      // explanation goes below the rules
+      {
+        type: "group",
+        items: [{ name: "Tag rules", desc: tagsDescription() }],
+      },
     ];
   }
 
   display(): void {
     const { containerEl } = this;
-    const { folders, files } = this.plugin.settings;
+    const { folders, files, tags } = this.plugin.settings;
 
     containerEl.empty();
 
@@ -518,6 +586,34 @@ class ViewModeByFrontmatterSettingTab extends PluginSettingTab {
       });
       s.infoEl.remove();
     });
+
+    new Setting(containerEl).setName("Tags").setHeading();
+
+    new Setting(containerEl).setDesc(tagsDescription());
+
+    new Setting(containerEl)
+      .setDesc("Add new tag")
+      .addButton((button) => {
+        button
+          .setTooltip("Add another tag to the list")
+          .setButtonText("+")
+          .setCta()
+          .onClick(() => this.addRule(tags, { tag: "", viewMode: "" }));
+      });
+
+    tags.forEach((_, index) => {
+      const s = new Setting(
+        containerEl.createDiv({ cls: ["force-view-mode-div", "force-view-mode-folder"] })
+      );
+
+      this.addTagControls(s, index);
+      s.addExtraButton((cb) => {
+        cb.setIcon("cross")
+          .setTooltip("Delete")
+          .onClick(() => this.deleteRule(tags, index));
+      });
+      s.infoEl.remove();
+    });
   }
 
   private addFolderControls(setting: Setting, index: number): void {
@@ -574,6 +670,36 @@ class ViewModeByFrontmatterSettingTab extends PluginSettingTab {
 
         cb.setValue(files[index].viewMode || "default").onChange(async (value) => {
           files[index].viewMode = value;
+
+          await this.plugin.saveSettings();
+        });
+      });
+  }
+
+  private addTagControls(setting: Setting, index: number): void {
+    const { tags } = this.plugin.settings;
+
+    setting
+      .addSearch((cb) => {
+        cb.setPlaceholder("Example: meeting or #status/done")
+          .setValue(tags[index].tag)
+          .onChange(async (value) => {
+            if (value && tags.some((e) => e.tag == value)) {
+              console.error("ForceViewMode: Tag already exists", value);
+
+              return;
+            }
+
+            tags[index].tag = value;
+
+            await this.plugin.saveSettings();
+          });
+      })
+      .addDropdown((cb) => {
+        cb.addOptions(VIEW_MODES);
+
+        cb.setValue(tags[index].viewMode || "default").onChange(async (value) => {
+          tags[index].viewMode = value;
 
           await this.plugin.saveSettings();
         });
