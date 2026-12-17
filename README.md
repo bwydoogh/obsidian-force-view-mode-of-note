@@ -30,7 +30,7 @@ Changing the **view mode** can be done through the key `obsidianUIMode`, which c
 | Editing view, live preview    | `obsidianUIMode: source` + `obsidianEditingMode: live`   |
 | Editing view, source mode     | `obsidianUIMode: source` + `obsidianEditingMode: source` |
 
-When only `obsidianUIMode: preview` is set (in front matter or through a folder or file rule), switching to editing uses the `obsidianEditingMode` of the note if it has one, and Obsidian's default editing mode otherwise.
+When only `obsidianUIMode: preview` is set (in front matter or through a folder, file or tag rule), switching to editing uses the `obsidianEditingMode` of the note if it has one, and Obsidian's default editing mode otherwise.
 
 Example: add below snippet (front matter) to your note ...
 ```

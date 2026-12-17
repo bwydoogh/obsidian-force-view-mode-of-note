@@ -1,9 +1,9 @@
 {
 	"id": "obsidian-view-mode-by-frontmatter",
 	"name": "Force note view mode",
-	"version": "1.3.0",
+	"version": "1.4.0",
 	"minAppVersion": "1.1.0",
-	"description": "Force a note's view mode and editing mode through front matter, or per folder or file pattern.",
+	"description": "Force a note's view mode and editing mode through front matter, or per folder, file pattern or tag.",
 	"author": "Benny Wydooghe",
 	"authorUrl": "https://i-net.be",
 	"isDesktopOnly": false
