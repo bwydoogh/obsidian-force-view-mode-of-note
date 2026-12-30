@@ -58,6 +58,8 @@ Under **Settings → Force note view mode** you can force a mode without touchin
 - **Files**: every note whose name matches a regular expression opens in the chosen mode, for example ` - All$` for notes ending in " - All" or `1900-01` for daily notes starting with "1900-01".
 - **Tags**: every note with the tag, in its front matter or its body, opens in the chosen mode, for example `meeting` or `#status/done`. A tag also matches its nested tags, so `project` matches `project/active`.
 
+Set the tag `meeting` to **Reading view → Source mode** to open matching notes in Reading view and use Source mode when you click **Edit**. Choose **Reading view → Live Preview** to use Live Preview when editing.
+
 Rules take precedence over front matter; tag rules take precedence over file rules, and file rules over folder rules. Within a list, a lower rule wins over a higher one, so put child folders below their parent folder. Choose `default` to leave the matching notes alone.
 
 #### Other settings

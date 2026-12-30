@@ -195,7 +195,11 @@ export default class ViewModeByFrontmatterPlugin extends Plugin {
           continue;
         }
 
-        setFolderOrFileModeState(viewMode);
+        if (viewMode === TAG_READING_SOURCE || viewMode === TAG_READING_LIVE) {
+          folderOrFileModeState = { mode: "preview", source: viewMode === TAG_READING_SOURCE };
+        } else {
+          setFolderOrFileModeState(viewMode);
+        }
       }
 
       if (folderOrFileModeState) {
@@ -306,6 +310,14 @@ const VIEW_MODES: Record<string, string> = {
   "obsidianUIMode: source": "obsidianUIMode: source (editing view)",
   "obsidianEditingMode: live": "obsidianEditingMode: live (live preview)",
   "obsidianEditingMode: source": "obsidianEditingMode: source (source mode)",
+};
+
+const TAG_READING_SOURCE = "reading-source";
+const TAG_READING_LIVE = "reading-live";
+const TAG_VIEW_MODES = {
+  ...VIEW_MODES,
+  [TAG_READING_SOURCE]: "Reading view → Source mode",
+  [TAG_READING_LIVE]: "Reading view → Live Preview",
 };
 
 const IGNORE_OPEN_FILES = {
@@ -696,7 +708,7 @@ class ViewModeByFrontmatterSettingTab extends PluginSettingTab {
           });
       })
       .addDropdown((cb) => {
-        cb.addOptions(VIEW_MODES);
+        cb.addOptions(TAG_VIEW_MODES);
 
         cb.setValue(tags[index].viewMode || "default").onChange(async (value) => {
           tags[index].viewMode = value;
